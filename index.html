@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>회의 실시간 태깅 · 요약</title>
+<meta name="description" content="10인 회의 실시간 화자 태깅, 사안별 AI 요약, 위원장 실시간 공유 웹앱" />
+<meta name="theme-color" content="#f4f6fa" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%99%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div class="app" id="app" data-screen="runner" data-mode="runner">
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="logo" aria-hidden="true">🎙</div>
+      <div class="topbar-text">
+        <h1 id="topTitle">회의 실시간 태깅·요약</h1>
+        <div class="topbar-meta">
+          <span class="chip chip-room" id="roomChip">room-000000</span>
+          <span class="chip chip-mode" id="modeChip">진행자</span>
+          <span class="clock" id="clock">--:--</span>
+        </div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="badge badge-warn hidden" id="aiBadge" title="AI 자동 요약을 켜려면 설정에서 API 키를 입력하세요"><span class="long">AI 자동 요약 꺼짐 — 설정에서 API 키 입력</span><span class="short">AI 꺼짐</span></span>
+      <span class="badge badge-rec hidden" id="recBadge"><span class="dot"></span>녹음 중</span>
+      <span class="badge badge-live hidden" id="connBadge"><span class="dot"></span><span id="connText">실시간 연결</span></span>
+      <button class="btn btn-ghost btn-sm runner-only" id="resultBtn" type="button">결과 화면</button>
+      <button class="btn btn-ghost btn-sm runner-only" id="shareBtn" type="button">위원장님 화면 공유</button>
+      <button class="icon-btn" id="themeBtn" type="button" title="밝게/어둡게" aria-label="테마 전환">◐</button>
+      <button class="icon-btn runner-only" id="settingsBtn" type="button" title="설정" aria-label="설정">⚙</button>
+    </div>
+  </header>
+
+  <!-- ===================== 진행자 화면 ===================== -->
+  <main id="runnerScreen" class="screen">
+    <div class="runner-layout">
+
+      <div class="runner-col runner-col-main">
+
+        <section class="card now-card" id="nowCard">
+          <div class="now-top">
+            <div class="now-id">
+              <div class="eyebrow">현재 발언</div>
+              <div class="now-speaker" id="nowSpeaker">대기 중</div>
+              <div class="now-alias" id="nowAlias"></div>
+            </div>
+            <div class="now-timer" id="nowTimer">00:00</div>
+          </div>
+          <div class="now-live" id="liveText"><span class="muted">화자 버튼을 누르면 발언 기록이 시작됩니다.</span></div>
+          <div class="now-actions">
+            <button class="btn btn-lg btn-danger" id="endBtn" type="button">발언 종료 / 대기</button>
+            <button class="btn btn-lg" id="manualAddBtn" type="button">텍스트 직접 입력</button>
+          </div>
+        </section>
+
+        <section class="card speakers-card">
+          <div class="card-head">
+            <h2>화자 선택</h2>
+            <button class="btn btn-sm" id="namesBtn" type="button">위원 이름 설정</button>
+          </div>
+          <div class="speaker-heads" aria-hidden="true">
+            <span class="grp grp-in">사내</span>
+            <span class="grp grp-out">사외</span>
+          </div>
+          <div class="speaker-grid" id="speakerGrid"></div>
+          <p class="hint">버튼을 누르면 이전 발언이 자동으로 끝나고 새 발언이 시작됩니다. 같은 이름을 다시 누르면 이어서 기록합니다.</p>
+        </section>
+
+        <section class="card issues-card">
+          <div class="card-head">
+            <h2>사안 설정</h2>
+            <span class="small muted">비워 두면 AI가 문맥으로 나눕니다</span>
+          </div>
+          <div class="issue-fields">
+            <label class="issue-field">
+              <span class="tag tag-1">사안 1</span>
+              <input id="issue1Title" type="text" autocomplete="off" placeholder="제목 예: 지역 협력사 지원 예산·일정" />
+              <input id="issue1Keywords" class="kw" type="text" autocomplete="off" placeholder="키워드: 예산, 일정, 협력사" />
+            </label>
+            <label class="issue-field">
+              <span class="tag tag-2">사안 2</span>
+              <input id="issue2Title" type="text" autocomplete="off" placeholder="제목 예: 지역소통교육 운영 방식" />
+              <input id="issue2Keywords" class="kw" type="text" autocomplete="off" placeholder="키워드: 교육, 강사, 대상" />
+            </label>
+          </div>
+        </section>
+
+        <section class="card meeting-card">
+          <div class="card-head"><h2>회의 · 녹음</h2></div>
+          <input id="meetingTitle" class="meeting-title-input" type="text" autocomplete="off" placeholder="회의명 (예: 2026년 1분기 지역협력 협의회)" />
+          <div class="btn-row">
+            <button class="btn btn-primary" id="startBtn" type="button">회의 시작 + 녹음</button>
+            <button class="btn" id="stopRecBtn" type="button" disabled>녹음 정지</button>
+            <button class="btn" id="downloadRecBtn" type="button" disabled>녹음 파일 저장</button>
+            <button class="btn" id="endMeetingBtn" type="button">회의 종료</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="demoBtn" type="button">샘플 데모</button>
+            <button class="btn btn-ghost" id="transcriptBtn" type="button">발언 원문 내려받기</button>
+            <button class="btn btn-ghost" id="resetBtn" type="button">전체 초기화</button>
+          </div>
+          <div class="status-lines">
+            <div class="small muted" id="micStatus">마이크: 대기</div>
+            <div class="small muted" id="sttStatus">음성인식: 확인 전</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="runner-col runner-col-side">
+        <section class="card feed-card">
+          <div class="card-head">
+            <h2>실시간 발언</h2>
+            <span class="small muted" id="uttCount">0건</span>
+          </div>
+          <div class="feed" id="feed"></div>
+        </section>
+      </div>
+    </div>
+
+    <div class="mobile-resultbar runner-only">
+      <button class="btn btn-lg" id="shareBtn3" type="button">위원장님 화면 공유</button>
+      <button class="btn btn-primary btn-lg" id="openResultBtn" type="button">결과 · 위원장 화면</button>
+    </div>
+  </main>
+
+  <!-- ===================== 결과 / 위원장 화면 ===================== -->
+  <main id="boardScreen" class="screen hidden">
+    <div class="board-toolbar">
+      <div class="seg" id="issueTabs" role="tablist" aria-label="사안 선택">
+        <button type="button" data-issue="1" role="tab">사안 1</button>
+        <button type="button" data-issue="2" role="tab">사안 2</button>
+        <button type="button" data-issue="all" role="tab" class="active">전체</button>
+      </div>
+      <div class="seg" id="viewToggle" role="tablist" aria-label="보기 방식">
+        <button type="button" data-view="list" class="active" role="tab">나열식</button>
+        <button type="button" data-view="table" role="tab">표</button>
+      </div>
+      <div class="board-toolbar-right">
+        <span class="small muted" id="boardUpdated"></span>
+        <button class="btn btn-sm runner-only" id="backBtn" type="button">진행 화면</button>
+        <button class="btn btn-sm runner-only" id="resummarizeBtn" type="button" title="API 키를 넣은 뒤 기존 발언을 다시 요약">AI로 다시 요약</button>
+        <button class="btn btn-sm runner-only" id="shareBtn2" type="button">공유 링크</button>
+        <button class="btn btn-sm" id="printBtn" type="button">인쇄</button>
+      </div>
+    </div>
+
+    <div class="board-head">
+      <h2 id="boardTitle">회의 결과</h2>
+      <div class="board-sub" id="boardSub"></div>
+      <div class="now-strip hidden" id="nowStrip"></div>
+    </div>
+
+    <div id="boardBody" class="board-body"></div>
+  </main>
+
+  <div class="viewer-hint hidden" id="viewerHint"></div>
+</div>
+
+<!-- ===================== 모달: 위원 이름 ===================== -->
+<div class="modal hidden" id="namesModal" role="dialog" aria-modal="true" aria-labelledby="namesTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="namesTitle">위원 이름 설정</h2>
+      <button class="icon-btn" type="button" data-close="namesModal" aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="small muted">실제 직책·이름을 넣으면 버튼과 결과 화면에 바로 반영됩니다. 비워 두면 <b>사내 1~5 / 사외 1~5</b>로 표시됩니다.</p>
+      <div class="name-grid" id="nameGrid"></div>
+      <fieldset class="display-mode">
+        <legend>표시 방식</legend>
+        <label><input type="radio" name="dmode" value="both" /> 번호 + 이름 <span class="small muted">(사내 1 · 상생협력처장)</span></label>
+        <label><input type="radio" name="dmode" value="number" /> 번호만 <span class="small muted">(사내 1)</span></label>
+        <label><input type="radio" name="dmode" value="alias" /> 이름만 <span class="small muted">(상생협력처장)</span></label>
+      </fieldset>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close="namesModal">닫기</button>
+      <button class="btn btn-primary" id="namesSaveBtn" type="button">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 모달: 설정(AI·동기화) ===================== -->
+<div class="modal hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <h2 id="settingsTitle">설정</h2>
+      <button class="icon-btn" type="button" data-close="settingsModal" aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <section class="set-section">
+        <h3>AI 요약</h3>
+        <p class="small muted">발언이 끝날 때마다 사안을 나누고 2~3줄 요약을 만듭니다. API 키는 이 브라우저(localStorage)에만 저장되고, 요약 요청 때 해당 서비스로 직접 전송됩니다.</p>
+        <div class="form-grid">
+          <label class="field">
+            <span>제공자</span>
+            <select id="aiProvider">
+              <option value="openai">OpenAI (gpt-4o-mini)</option>
+              <option value="gemini">Google Gemini (gemini-2.0-flash)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>모델</span>
+            <input id="aiModel" type="text" autocomplete="off" spellcheck="false" placeholder="gpt-4o-mini" />
+          </label>
+          <label class="field span-2">
+            <span id="aiKeyLabel">OpenAI API 키</span>
+            <input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-..." />
+          </label>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="aiTestBtn" type="button">연결 테스트</button>
+          <button class="btn" id="resummarizeBtn2" type="button">기존 발언 모두 다시 요약</button>
+          <span class="small muted" id="aiTestResult"></span>
+        </div>
+      </section>
+
+      <section class="set-section">
+        <h3>위원장님 화면 실시간 공유</h3>
+        <p class="small muted">Firebase Realtime Database 주소를 넣으면 다른 기기(위원장님 노트북)와 실시간으로 동기화됩니다. 비워 두면 같은 기기의 탭끼리만 동기화됩니다.</p>
+        <div class="form-grid">
+          <label class="field span-2">
+            <span>Firebase Realtime Database URL</span>
+            <input id="fbUrl" type="text" autocomplete="off" spellcheck="false" placeholder="https://my-project-default-rtdb.firebaseio.com" />
+          </label>
+          <label class="field">
+            <span>방 코드</span>
+            <input id="roomInput" type="text" autocomplete="off" spellcheck="false" placeholder="room-abc123" />
+          </label>
+          <div class="field">
+            <span>&nbsp;</span>
+            <button class="btn" id="newRoomBtn" type="button">새 방 코드 만들기</button>
+          </div>
+        </div>
+        <details class="help">
+          <summary>Firebase 준비 방법과 보안 주의</summary>
+          <ol class="small">
+            <li><b>console.firebase.google.com</b> → 프로젝트 만들기 → <b>Realtime Database</b> 만들기.</li>
+            <li>데이터베이스 화면 위의 주소(예: <code>https://xxx-default-rtdb.firebaseio.com</code>)를 위 칸에 붙여 넣습니다.</li>
+            <li>규칙(Rules)을 아래처럼 두면 서버 없이 바로 동작합니다.
+              <pre>{"rules": {".read": true, ".write": true}}</pre>
+            </li>
+            <li class="warn">읽기·쓰기를 여는 규칙이므로 <b>방 코드를 아는 사람은 회의 내용을 볼 수 있습니다.</b> 외부에 공개하면 안 되는 회의에는 쓰지 말고, 끝난 뒤 데이터를 지우세요. Firebase 주소는 공유 링크에 함께 담겨 전달됩니다.</li>
+          </ol>
+        </details>
+        <div class="btn-row">
+          <button class="btn" id="fbTestBtn" type="button">연결 확인</button>
+          <button class="btn" id="fbClearBtn" type="button">공유 데이터 지우기</button>
+          <span class="small muted" id="fbTestResult"></span>
+        </div>
+      </section>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close="settingsModal">닫기</button>
+      <button class="btn btn-primary" id="settingsSaveBtn" type="button">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 모달: 텍스트 입력/수정 ===================== -->
+<div class="modal hidden" id="manualModal" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="manualTitle">텍스트 직접 입력</h2>
+      <button class="icon-btn" type="button" data-close="manualModal" aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <label class="field">
+        <span>화자</span>
+        <select id="manualSpeaker"></select>
+      </label>
+      <label class="field">
+        <span>발언 내용</span>
+        <textarea id="manualText" rows="6" placeholder="음성인식이 놓친 내용을 여기에 적으면 그 화자의 발언으로 기록됩니다."></textarea>
+      </label>
+      <label class="field hidden" id="manualIssueWrap">
+        <span>사안</span>
+        <select id="manualIssue">
+          <option value="">자동 분류</option>
+          <option value="1">사안 1</option>
+          <option value="2">사안 2</option>
+          <option value="both">둘 다</option>
+          <option value="other">기타</option>
+        </select>
+      </label>
+      <p class="small muted" id="manualHint">입력하면 새 발언으로 기록되고 AI 요약이 실행됩니다.</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger hidden" id="manualDeleteBtn" type="button">삭제</button>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost" type="button" data-close="manualModal">취소</button>
+      <button class="btn btn-primary" id="manualSaveBtn" type="button">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 모달: 공유 ===================== -->
+<div class="modal hidden" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="shareTitle">위원장님 화면 공유</h2>
+      <button class="icon-btn" type="button" data-close="shareModal" aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="small muted">아래 링크를 위원장님 노트북에서 열면 진행자 화면 없이 결과 보드만 크게 표시되고, 발언이 실시간으로 따라옵니다.</p>
+      <div class="share-link-row">
+        <input id="shareLink" type="text" readonly />
+        <button class="btn btn-primary" id="copyLinkBtn" type="button">복사</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="mailLinkBtn" type="button">메일로 링크 보내기</button>
+        <button class="btn btn-ghost" id="openViewerBtn" type="button">새 탭에서 미리 보기</button>
+      </div>
+      <div class="notice" id="shareNotice"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" type="button" data-close="shareModal">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 모달: 확인 ===================== -->
+<div class="modal hidden" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal-card narrow">
+    <div class="modal-head">
+      <h2 id="confirmTitle">확인</h2>
+      <button class="icon-btn" type="button" data-close="confirmModal" aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmText"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="confirmCancel" type="button">취소</button>
+      <button class="btn btn-primary" id="confirmOk" type="button">확인</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="js/store.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
